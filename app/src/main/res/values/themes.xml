@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Lector" parent="Theme.Material3.DynamicColors.DayNight.NoActionBar" />
+    <!-- El icono es blanco: sin fondo propio no se vería en modo claro. -->
+    <style name="Theme.Lector.Arranque" parent="Theme.SplashScreen.IconBackground">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="windowSplashScreenIconBackgroundColor">#1B4F9C</item>
+        <item name="postSplashScreenTheme">@style/Theme.Lector</item>
+    </style>
+</resources>

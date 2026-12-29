@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="actualizar_menu">Más opciones</string>
+    <string name="actualizar_menu_nueva">Más opciones, hay una actualización disponible</string>
+    <string name="actualizar_buscar">Buscar actualización</string>
+    <string name="actualizar_hay_nueva">Actualización disponible</string>
+
+    <string name="actualizar_buscando">Buscando actualización…</string>
+    <string name="actualizar_al_dia">La app está al día</string>
+    <string name="actualizar_al_dia_detalle">Tienes la última versión (%1$s).</string>
+    <string name="actualizar_disponible">Hay una versión nueva</string>
+    <string name="actualizar_disponible_detalle">Versión %1$s (%2$.1f MB)</string>
+    <string name="actualizar_permiso">Falta un permiso</string>
+    <string name="actualizar_permiso_detalle">Para actualizarse, la app necesita que actives «Permitir de esta fuente» en la pantalla de instalar aplicaciones desconocidas. Después, vuelve aquí. Si la app se cierra al activarlo, ábrela y busca la actualización otra vez.</string>
+    <string name="actualizar_descargando">Descargando</string>
+    <string name="actualizar_descargando_detalle">Versión %1$s: %2$d %%</string>
+    <string name="actualizar_instalando">Instalando…</string>
+    <string name="actualizar_instalando_detalle">La app puede cerrarse al terminar. Ábrela de nuevo para usar la versión nueva.</string>
+    <string name="actualizar_confirmar">Confirma la instalación</string>
+    <string name="actualizar_confirmar_detalle">Android te pide confirmar la actualización. Si no ves su aviso, pulsa Continuar.</string>
+    <string name="actualizar_error">No se pudo actualizar</string>
+
+    <string name="actualizar_instalar">Actualizar</string>
+    <string name="actualizar_ahora_no">Ahora no</string>
+    <string name="actualizar_cancelar">Cancelar</string>
+    <string name="actualizar_cerrar">Cerrar</string>
+    <string name="actualizar_continuar">Continuar</string>
+    <string name="actualizar_reintentar">Reintentar</string>
+    <string name="actualizar_abrir_ajustes">Abrir ajustes</string>
+
+    <string name="actualizar_error_red">No se pudo completar la descarga. Comprueba la conexión a internet y el espacio libre.</string>
+    <string name="actualizar_error_no_encontrada">Todavía no hay ninguna versión publicada.</string>
+    <string name="actualizar_error_limite">GitHub ha limitado las consultas. Prueba dentro de una hora.</string>
+    <string name="actualizar_error_respuesta">GitHub no ha respondido como se esperaba. Prueba más tarde.</string>
+    <string name="actualizar_error_incompleta">A la última versión publicada le faltan archivos.</string>
+    <string name="actualizar_error_tamano">El archivo de la actualización tiene un tamaño inesperado.</string>
+    <string name="actualizar_error_direccion">La descarga apunta a una dirección no permitida.</string>
+    <string name="actualizar_error_suma">El archivo descargado no coincide con el publicado. No se ha instalado.</string>
+    <string name="actualizar_error_apk">El archivo descargado no es una versión válida de esta app.</string>
+    <string name="actualizar_error_antigua">El archivo publicado no es más reciente que la app instalada.</string>
+    <string name="actualizar_error_firma">La firma de la actualización no es la de esta app. No se ha instalado.</string>
+    <string name="actualizar_error_cancelada">La instalación se canceló.</string>
+    <string name="actualizar_error_bloqueada">Android ha bloqueado la instalación.</string>
+    <string name="actualizar_error_espacio">No hay espacio suficiente para instalar la actualización.</string>
+    <string name="actualizar_error_instalar">Android no pudo instalar la actualización.</string>
+</resources>

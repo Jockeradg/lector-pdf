@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inicio_titulo">Documentos</string>
+    <string name="inicio_abrir_pdf">Abrir PDF</string>
+    <string name="inicio_pagina">Página %1$d</string>
+    <string name="inicio_opciones">Opciones</string>
+    <string name="inicio_quitar">Quitar de la lista</string>
+    <string name="inicio_quitado">Quitado de la lista. El archivo original no se borra.</string>
+    <string name="inicio_deshacer">Deshacer</string>
+    <string name="inicio_vacio_titulo">Aún no hay documentos</string>
+    <string name="inicio_vacio_texto">Pulsa «Abrir PDF» o abre un PDF desde Drive, Gmail o WhatsApp. Los que leas aparecerán aquí.</string>
+    <string name="inicio_abriendo">Abriendo…</string>
+    <string name="inicio_cancelar">Cancelar</string>
+    <string name="inicio_error_titulo">No se ha podido abrir</string>
+    <string name="inicio_error_sin_archivo">La otra app no ha enviado ningún archivo.</string>
+    <string name="inicio_reintentar">Reintentar</string>
+    <string name="inicio_cerrar">Cerrar</string>
+</resources>

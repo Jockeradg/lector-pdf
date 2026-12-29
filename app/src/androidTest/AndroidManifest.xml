@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Solo en la APK de pruebas, que es otra app: imita a un gestor de archivos ajeno.
+         La consola (adb) tiene DUMP y puede ceder la lectura; el lector no la tiene
+         y solo entra con el permiso temporal del Intent. -->
+    <application>
+        <provider
+            android:name="com.lectordocumentos.app.pruebas.ProveedorPruebas"
+            android:authorities="com.lectordocumentos.app.pruebas.test.pdfs"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.DUMP" />
+    </application>
+</manifest>

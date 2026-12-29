@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sustituye el aviso del visor: habla de «no poder abrir» incluso cuando solo ha fallado una página. -->
+<resources>
+    <string name="error_cannot_open_pdf">Ha fallado la lectura de una página</string>
+</resources>

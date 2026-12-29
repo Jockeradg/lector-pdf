@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pdf_volver">Volver</string>
+    <string name="pdf_buscar">Buscar en el documento</string>
+    <string name="pdf_mas_opciones">Más opciones</string>
+    <string name="pdf_ir_a_pagina">Ir a página…</string>
+    <string name="pdf_ir_a_pagina_titulo">Ir a página</string>
+    <string name="pdf_ir">Ir</string>
+    <string name="pdf_cancelar">Cancelar</string>
+    <string name="pdf_rango_paginas">Escribe un número del 1 al %1$d</string>
+    <string name="pdf_compartir">Compartir</string>
+    <string name="pdf_cargando">Abriendo el documento</string>
+    <string name="pdf_indicador">%1$d / %2$d</string>
+    <string name="pdf_indicador_descripcion">Página %1$d de %2$d</string>
+    <string name="pdf_enlace_no_disponible">No se puede abrir este enlace</string>
+    <string name="pdf_enlace_titulo">¿Abrir este enlace?</string>
+    <string name="pdf_enlace_abrir">Abrir</string>
+    <string name="pdf_enlace_bloqueado">Enlace bloqueado por seguridad</string>
+    <string name="pdf_enlace_sin_cifrar">La conexión con este sitio no está cifrada. No escribas datos personales ni contraseñas.</string>
+    <string name="pdf_enlace_enganoso">El nombre del sitio usa caracteres especiales y podría imitar a otro. Ábrelo solo si lo reconoces.</string>
+    <string name="pdf_compartir_error">No se puede compartir este documento</string>
+    <string name="pdf_error_titulo">No se puede abrir el documento</string>
+    <string name="pdf_error_no_encontrado">El archivo ya no está en el teléfono. Vuelve a abrirlo desde donde lo tenías.</string>
+    <string name="pdf_error_vacio">El archivo está vacío. Prueba a descargarlo de nuevo.</string>
+    <string name="pdf_error_danado">El archivo está dañado o no es un PDF válido.</string>
+    <string name="pdf_error_lento">El documento tarda demasiado en responder. Puede estar dañado.</string>
+</resources>
