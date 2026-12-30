@@ -38,7 +38,7 @@ import androidx.pdf.viewer.fragment.R as VisorR
 class VisorPdfFragment : PdfViewerFragment() {
 
     interface Oyente {
-        fun alCargar(paginas: Int)
+        fun alCargar(paginas: Int, miniaturas: MiniaturasPaginas)
         /** La página en la que se abre ya está dibujada. */
         fun alDibujar()
         fun alFallar(error: Throwable)
@@ -98,6 +98,32 @@ class VisorPdfFragment : PdfViewerFragment() {
         oyente?.alCambiarPagina(destino)
     }
 
+    /** Avisa una sola vez, cuando la página ya está dibujada o si tarda demasiado. */
+    fun irAPagina(pagina: Int, alLlegar: () -> Unit) {
+        val v = visor ?: return alLlegar()
+        irAPagina(pagina)
+        val espera = object : ViewTreeObserver.OnPreDrawListener, Runnable {
+            private var hecho = false
+
+            override fun onPreDraw(): Boolean {
+                val aLaVista = pagina in v.firstVisiblePage until v.firstVisiblePage + v.visiblePagesCount
+                if (aLaVista && paginasDibujadas(v)) run()
+                return true
+            }
+
+            override fun run() {
+                if (hecho) return
+                hecho = true
+                v.viewTreeObserver.removeOnPreDrawListener(this)
+                v.removeCallbacks(this)
+                alLlegar()
+            }
+        }
+        v.postDelayed(espera, LIMITE_SALTO_MS)
+        v.viewTreeObserver.addOnPreDrawListener(espera)
+        v.invalidate()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         savedInstanceState?.let { prepararPagina(it.getInt(CLAVE_PAGINA)) }
@@ -139,6 +165,7 @@ class VisorPdfFragment : PdfViewerFragment() {
         view.viewTreeObserver.addOnGlobalLayoutListener { oyente?.alCambiarBusqueda(buscador.isVisible) }
     }
 
+    @SuppressLint("RestrictedApi")
     override fun onPdfViewCreated(pdfView: PdfView) {
         visor = pdfView
         pdfView.clipToPadding = false
@@ -246,7 +273,13 @@ class VisorPdfFragment : PdfViewerFragment() {
     }
 
     override fun onLoadDocumentSuccess(document: PdfDocument) {
-        oyente?.alCargar(document.pageCount)
+        oyente?.alCargar(
+            document.pageCount,
+            MiniaturasPaginas(document, enUso = { pagina ->
+                // Con holgura: el visor también tiene abiertas las páginas vecinas.
+                visor?.let { pagina in it.firstVisiblePage - 3..it.firstVisiblePage + it.visiblePagesCount + 3 } ?: false
+            }),
+        )
     }
 
     override fun onLoadDocumentError(error: Throwable) {
@@ -304,5 +337,6 @@ class VisorPdfFragment : PdfViewerFragment() {
 
     private companion object {
         const val CLAVE_PAGINA = "pagina_inicial"
+        const val LIMITE_SALTO_MS = 4_000L
     }
 }

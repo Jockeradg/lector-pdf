@@ -9,6 +9,7 @@ import android.os.Looper
 import android.os.RemoteException
 import android.os.SystemClock
 import android.util.Log
+import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
 import android.widget.FrameLayout
@@ -58,6 +59,8 @@ class EstadoLector {
     var pagina by mutableIntStateOf(0)
     /** 0 mientras el documento no está cargado. */
     var total by mutableIntStateOf(0)
+    /** Páginas en pequeño del documento cargado. */
+    var miniaturas by mutableStateOf<MiniaturasPaginas?>(null)
     /** La página en la que se abre ya está dibujada; hasta entonces se tapa el visor. */
     var dibujado by mutableStateOf(false)
     var barrasVisibles by mutableStateOf(true)
@@ -102,6 +105,12 @@ class PdfActivity : AppCompatActivity(), VisorPdfFragment.Oyente {
                         alBuscar = { visor.isTextSearchActive = true },
                         alCompartir = ::compartir,
                         alIrAPagina = { visor.irAPagina(it) },
+                        alPrepararPagina = { pagina, alLlegar -> visor.irAPagina(pagina, alLlegar) },
+                        alTaparDocumento = { tapado ->
+                            contenedor.importantForAccessibility =
+                                if (tapado) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                                else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                        },
                         alAbrirEnlace = ::abrirEnlace,
                     )
                 }
@@ -232,7 +241,8 @@ class PdfActivity : AppCompatActivity(), VisorPdfFragment.Oyente {
         mostrarBarras(true)
     }
 
-    override fun alCargar(paginas: Int) {
+    override fun alCargar(paginas: Int, miniaturas: MiniaturasPaginas) {
+        estado.miniaturas = miniaturas
         estado.total = paginas
         estado.pagina = estado.pagina.coerceIn(0, paginas - 1)
     }

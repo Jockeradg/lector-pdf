@@ -1,5 +1,6 @@
 package com.lectordocumentos.app.pdf
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
@@ -43,6 +44,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +59,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -83,26 +86,47 @@ fun InterfazLector(
     alBuscar: () -> Unit,
     alCompartir: () -> Unit,
     alIrAPagina: (Int) -> Unit,
+    /** Como la anterior, pero avisa cuando la página ya está dibujada. */
+    alPrepararPagina: (Int, () -> Unit) -> Unit,
+    /** La vista en bloque tapa el documento. */
+    alTaparDocumento: (Boolean) -> Unit,
     alAbrirEnlace: (EnlaceExterno) -> Unit,
 ) {
     var pidiendoPagina by rememberSaveable { mutableStateOf(false) }
+    var viendoPaginas by rememberSaveable { mutableStateOf(false) }
+    val miniaturas = estado.miniaturas
+    val enBloque = viendoPaginas && estado.dibujado && miniaturas != null && estado.error == null
+    // Lo que queda debajo no debe leerse con TalkBack.
+    val oculto = if (enBloque) Modifier.clearAndSetSemantics {} else Modifier
 
     Box(Modifier.fillMaxSize()) {
         if (!estado.dibujado) PantallaCarga()
         AnimatedVisibility(
             visible = estado.barrasVisibles,
+            modifier = oculto,
             enter = slideInVertically { -it },
             exit = slideOutVertically { -it },
         ) {
-            BarraSuperior(estado, alVolver, alBuscar, alCompartir) { pidiendoPagina = true }
+            BarraSuperior(estado, alVolver, { viendoPaginas = true }, alBuscar, alCompartir) { pidiendoPagina = true }
         }
         IndicadorPagina(
             estado,
-            Modifier
+            oculto
                 .align(Alignment.BottomCenter)
                 .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
                 .padding(bottom = 12.dp),
         )
+        AnimatedVisibility(enBloque, enter = fadeIn(), exit = fadeOut()) {
+            if (miniaturas == null) return@AnimatedVisibility
+            DisposableEffect(Unit) {
+                alTaparDocumento(true)
+                onDispose { alTaparDocumento(false) }
+            }
+            BackHandler(enBloque) { viendoPaginas = false }
+            VistaPaginas(miniaturas, estado.total, estado.pagina, alCerrar = { viendoPaginas = false }) {
+                alPrepararPagina(it) { viendoPaginas = false }
+            }
+        }
         estado.error?.let { PantallaError(stringResource(it), alVolver) }
     }
 
@@ -136,6 +160,7 @@ private fun PantallaCarga() {
 private fun BarraSuperior(
     estado: EstadoLector,
     alVolver: () -> Unit,
+    alVerPaginas: () -> Unit,
     alBuscar: () -> Unit,
     alCompartir: () -> Unit,
     alPedirPagina: () -> Unit,
@@ -159,6 +184,9 @@ private fun BarraSuperior(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (estado.total > 1) {
+                BotonIcono(R.drawable.pdf_ic_paginas, R.string.pdf_ver_paginas, estado.dibujado, alVerPaginas)
+            }
             BotonIcono(R.drawable.pdf_ic_buscar, R.string.pdf_buscar, estado.dibujado, alBuscar)
             Box {
                 BotonIcono(R.drawable.pdf_ic_mas, R.string.pdf_mas_opciones, estado.dibujado) { menuAbierto = true }
@@ -178,7 +206,7 @@ private fun BarraSuperior(
 }
 
 @Composable
-private fun BotonIcono(
+internal fun BotonIcono(
     @DrawableRes icono: Int,
     @StringRes descripcion: Int,
     activo: Boolean = true,

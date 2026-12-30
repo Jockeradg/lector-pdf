@@ -20,7 +20,7 @@ from urllib.parse import quote
 
 from PIL import Image
 
-from casos import ABRE, CARPETA, CASOS, CLAVE, CLAVE_PEDIDA, DESTINOS, RESISTE
+from casos import ABRE, CARPETA, CASOS, CLAVE, CLAVE_PEDIDA, DESTINOS, MUTADOS, RESISTE
 from tira import leer
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -55,7 +55,10 @@ GRUPOS = {
     "9": ["blanco_guardada:largo", "blanco_guardada:escaneado"],
     "11": ["recorrido:escaneado", "recorrido:grande"],
     "12": ["recorrido:largo", "recorrido:formulario", "recorrido:xref"],
+    "13": ["bloque:largo", "bloque:grande", "bloque:escaneado"],
+    "14": ["bloque:mixto", "bloque:clave", "bloque:xref"],
     "10": ["inerte", "enlaces", "abrir:bomba", "abrir:bucle", "abrir:anidado"],
+    "15": ["inicio_hostil", *(f"abrir:mutado{n}" for n in range(1, MUTADOS + 1))],
 }
 
 MAXIMO_HUECO = 0.42
@@ -575,6 +578,117 @@ class Pruebas:
         self.captura("fin")
         return (f"{len(vistas)} de {total} páginas vistas una a una, todas enteras; "
                 f"espera media {sum(esperas) / len(esperas):.1f} s, máxima {max(esperas):.1f} s")
+
+    def _tocar(self, texto, plazo=10):
+        nodo = esperar(lambda: next((n for n in self.nodos() if texto in (n.get("text"), n.get("content-desc"))), None), plazo)
+        if not nodo:
+            self.captura("sin_boton")
+            raise Fallo(f"no aparece «{texto}»; textos: {self.textos(self.nodos())[:12]}")
+        self.adb.sh("input", "tap", *centro(nodo))
+
+    def _celdas(self):
+        """Páginas de la vista en bloque que están enteras en pantalla: {número: (x1, y1, x2, y2)}."""
+        celdas = {}
+        for n in self.nodos():
+            if m := re.fullmatch(r"Página (\d+)", n.get("content-desc") or ""):
+                x1, y1, x2, y2 = map(int, re.findall(r"-?\d+", n["bounds"]))
+                if y2 - y1 > (x2 - x1) * 1.4:
+                    celdas[int(m[1])] = (x1, y1, x2, y2)
+        return celdas
+
+    def _celdas_dibujadas(self, situacion, plazo=15):
+        """Espera a que todas las celdas a la vista tengan su miniatura."""
+        celdas = self._celdas()
+        if not celdas:
+            self.captura("sin_celdas")
+            raise Fallo(f"{situacion}: no se ve ninguna página; textos: {self.textos(self.nodos())[:12]}")
+
+        def vacias():
+            imagen = self.pantalla().convert("RGB")
+            faltan = []
+            for n, (x1, y1, x2, y2) in celdas.items():
+                # Franja central, sin el borde ni el número.
+                zona = imagen.crop((x1 + (x2 - x1) // 4, y1 + 12, x2 - (x2 - x1) // 4, y1 + (x2 - x1)))
+                if all(b - a <= 12 for a, b in zona.getextrema()):
+                    faltan.append(n)
+            return faltan
+        if not esperar(lambda: not vacias(), plazo):
+            self.captura("sin_dibujar")
+            raise Fallo(f"{situacion}: páginas sin dibujar tras {plazo} s: {vacias()}")
+        return celdas
+
+    def caso_bloque(self, clave):
+        """Vista en bloque: miniaturas dibujadas, tirador, salto a la página tocada y volver sin moverse."""
+        caso = CASOS[clave]
+        self.abrir(clave)
+        if caso.esperado == CLAVE_PEDIDA:
+            self._con_clave(clave)
+        antes = self.exigir_abierto(clave)
+        self._tocar("Ver todas las páginas")
+        time.sleep(1)
+        celdas = self._celdas_dibujadas("al abrir")
+        self.captura("bloque")
+        self.tecla("KEYCODE_BACK")
+        time.sleep(1)
+        self.misma_pagina(antes, self.paginas(), "al cerrar la vista en bloque")
+        self._tocar("Ver todas las páginas")
+        time.sleep(1)
+        if caso.paginas > 60:
+            ancho, alto = self.pantalla().size
+            self.adb.sh("input", "swipe", ancho - 20, int(alto * 0.15), ancho - 20, int(alto * 0.7), 1500)
+            time.sleep(1)
+            celdas = self._celdas_dibujadas("tras el tirador")
+            self.captura("tirador")
+            if min(celdas) < caso.paginas // 3:
+                raise Fallo(f"el tirador no avanza: se ven {sorted(celdas)}")
+        destino = max(celdas)
+        x1, y1, x2, y2 = celdas[destino]
+        self.adb.sh("input", "tap", (x1 + x2) // 2, (y1 + y2) // 2)
+        inicio = time.monotonic()
+        # En cuanto se va la cuadrícula, la página tiene que estar ya entera.
+        while time.monotonic() - inicio < 8:
+            imagen = self.pantalla()
+            if destino in visibles(imagen):
+                self.guardar(imagen, "salto")
+                return f"{len(celdas)} miniaturas dibujadas; salta a la página {destino}"
+            if zona_plana(imagen):
+                self.guardar(imagen, "salto_blanco")
+                raise Fallo("al saltar se ve la página en blanco")
+        self.captura("sin_salto")
+        raise Fallo(f"no salta a la página {destino}; se ven {visibles(self.pantalla())}")
+
+    def caso_inicio_hostil(self):
+        """Las miniaturas del inicio también se dibujan aisladas: un PDF hostil no puede cerrar la app."""
+        self.adb.sh("pm", "clear", PAQUETE)
+        hostiles = ("bomba", "bucle", "anidado")
+        for clave in hostiles:
+            self.abrir(clave)
+            self.exigir_lector()
+            time.sleep(2)
+            self.cerrar()
+        self.abrir("una")
+        self.exigir_abierto("una")
+        self.cerrar()
+        self.iniciar()
+        pid = self.pid()
+        if faltan := [c for c in (*hostiles, "una") if not self.en_recientes(c)]:
+            raise Fallo(f"faltan en el inicio: {faltan}")
+        _, y = centro(self.en_recientes("una"))
+
+        def miniatura():
+            # La tira de color de los PDF de prueba empieza en magenta.
+            imagen = self.pantalla().convert("RGB")
+            zona = imagen.crop((0, max(0, y - 120), imagen.width // 5, y + 120)).tobytes()
+            return any(zona[i] > 200 and zona[i + 1] < 90 and zona[i + 2] > 200 for i in range(0, len(zona), 3))
+        # De una en una y con un límite de tiempo cada una: la del documento normal puede ser la última.
+        dibujada = esperar(miniatura, 70, 2)
+        time.sleep(10)
+        self.captura("inicio")
+        if not pid or self.pid() != pid:
+            raise Fallo("la app se ha reiniciado al dibujar las miniaturas")
+        if not dibujada:
+            raise Fallo("el documento normal se ha quedado sin miniatura")
+        return "el inicio aguanta con tres PDF hostiles en la lista"
 
     def caso_primera_blanca(self):
         """La página 1 está vacía de verdad: debe abrirse igual, sin quedarse cargando."""

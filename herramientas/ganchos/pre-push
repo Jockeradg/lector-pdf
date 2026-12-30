@@ -1,0 +1,4 @@
+#!/bin/sh
+# Nada sale del equipo sin pasar la comprobación de privacidad.
+# Se activa con: git config core.hooksPath herramientas/ganchos
+exec python -I herramientas/comprobar_privacidad.py

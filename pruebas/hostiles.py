@@ -1,5 +1,7 @@
 """PDF que imitan ataques, con cargas inofensivas: si algo se ejecutara, abriría example.com o un aviso."""
 import io
+import random
+import re
 import zlib
 
 from pypdf import PdfWriter
@@ -97,6 +99,19 @@ def bucle():
     forma = (b"/Type/XObject/Subtype/Form/BBox[0 0 595 842]/Resources<</XObject<</X 5 0 R>>>>")
     return _crudo({1: b"<</Type/Catalog/Pages 2 0 R>>", 2: b"<</Type/Pages/Kids[3 0 R 2 0 R]/Count 2000000000>>",
                    3: PAGINA, 4: _flujo(b"/X Do"), 5: _flujo(b"/X Do /X Do /X Do", forma)})
+
+
+def mutado(base, semilla):
+    """Altera números de la estructura y bytes de fuentes, imágenes y contenidos. Siempre igual para cada semilla."""
+    azar = random.Random(semilla)
+    datos = bytearray(base)
+    numeros = [m.span() for m in re.finditer(rb"(?<=[ \[])\d+(?=[ \]/>\r\n])", base)]
+    for inicio, fin in azar.sample(numeros, min(len(numeros), 4 + semilla)):
+        datos[inicio:fin] = azar.choice((b"9", b"0")) * (fin - inicio)
+    for m in re.finditer(rb"stream\r?\n(.+?)endstream", base, re.S):
+        for _ in range(azar.randint(0, 6)):
+            datos[azar.randrange(*m.span(1))] = azar.randrange(256)
+    return bytes(datos)
 
 
 def anidado():

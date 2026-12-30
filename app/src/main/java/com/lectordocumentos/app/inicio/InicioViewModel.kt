@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
 
 class InicioViewModel(app: Application) : AndroidViewModel(app) {
     private val repositorio = (app as LectorApp).repositorio
-    val miniaturas = Miniaturas(Miniaturas.carpeta(app))
+    val miniaturas = Miniaturas(app)
 
     /** Una apertura concreta: si el documento se vuelve a abrir, deja de estar oculto. */
     private data class Apertura(val id: String, val momento: Long)

@@ -14,7 +14,7 @@ gradlew assembleDebug assembleDebugAndroidTest
 pruebas\.venv\Scripts\python pruebas\probar.py --serie emulator-5554 --grupo 1
 ```
 
-- `--listar` muestra los grupos (1 a 12, pensados para durar alrededor de un minuto) y `--casos` elige casos sueltos.
+- `--listar` muestra los grupos (1 a 15, pensados para durar alrededor de un minuto) y `--casos` elige casos sueltos.
 - `--casos blanco:largo --repeticiones 10` repite aperturas en frío; `--tolerancia` son los ms vacíos admitidos al entrar.
 - `--fuente proveedor` sirve los PDF desde una app auxiliar (`app/src/androidTest`), por si Android no deja a adb ceder los de MediaStore.
 - `--borrar-datos` vacía la app de pruebas; `--limpiar` quita del dispositivo los PDF y las apps de prueba.

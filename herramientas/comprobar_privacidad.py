@@ -6,6 +6,7 @@ Solo muestra dónde está el problema y qué regla lo detecta, nunca el dato.
 
   python herramientas/comprobar_privacidad.py [--apk app.apk] [--notas notas.txt]
   python herramientas/comprobar_privacidad.py --autoprueba
+  python herramientas/comprobar_privacidad.py --sin-equipo   (en GitHub, donde no se conocen los datos personales)
 
 Termina con 0 si todo está limpio, 1 si hay hallazgos y 2 si no se pudo comprobar.
 """
@@ -302,6 +303,8 @@ def main():
     p.add_argument("--apk", type=Path)
     p.add_argument("--notas", type=Path)
     p.add_argument("--autoprueba", action="store_true")
+    p.add_argument("--sin-equipo", action="store_true",
+                   help="no busca los datos del equipo donde se ejecuta (para un servidor que no es el del autor)")
     a = p.parse_args()
     try:
         if a.autoprueba:
@@ -309,7 +312,7 @@ def main():
             print("\n".join(f"No detectado: {f}" for f in fallos) or "Autoprueba correcta.")
             return 1 if fallos else 0
         raiz = a.raiz.resolve()
-        r = Revision(datos_del_equipo(raiz), repositorio_publico(raiz))
+        r = Revision([] if a.sin_equipo else datos_del_equipo(raiz), repositorio_publico(raiz))
         r.archivos(raiz)
         r.historial(raiz)
         if a.notas:

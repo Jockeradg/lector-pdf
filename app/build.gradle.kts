@@ -62,6 +62,14 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     androidResources { localeFilters += "es" }
+    // La app solo está en español, así que no hay traducciones que echar en falta.
+    lint { disable += "MissingTranslation" }
+}
+
+// Versiones exactas de lo que va dentro de la APK (app/gradle.lockfile), para buscar vulnerabilidades conocidas.
+// Tras cambiar una dependencia: gradlew :app:dependencies --configuration releaseRuntimeClasspath --write-locks
+configurations.matching { it.name == "releaseRuntimeClasspath" }.configureEach {
+    resolutionStrategy.activateDependencyLocking()
 }
 
 dependencies {

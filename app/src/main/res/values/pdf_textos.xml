@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pdf_volver">Volver</string>
+    <string name="pdf_volver_lectura">Volver a la lectura</string>
+    <string name="pdf_paginas">Páginas</string>
+    <string name="pdf_ver_paginas">Ver todas las páginas</string>
+    <string name="pdf_pagina_n">Página %1$d</string>
     <string name="pdf_buscar">Buscar en el documento</string>
     <string name="pdf_mas_opciones">Más opciones</string>
     <string name="pdf_ir_a_pagina">Ir a página…</string>

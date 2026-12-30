@@ -22,7 +22,7 @@ from reportlab.pdfbase.ttfonts import TTFError, TTFont
 from reportlab.pdfgen.canvas import Canvas
 
 import hostiles
-from casos import ABRE, CARPETA, CASOS, CLAVE, CLAVE_PEDIDA, DESTINOS, RESISTE
+from casos import ABRE, CARPETA, CASOS, CLAVE, CLAVE_PEDIDA, DESTINOS, MUTADOS, RESISTE
 from tira import dibujar
 
 rl_config.useA85 = 0  # flujos binarios: archivos un 20 % menores
@@ -228,6 +228,9 @@ GENERADORES = {
     "bucle": hostiles.bucle,
     "anidado": hostiles.anidado,
 }
+BASES_MUTADAS = (escaneado, formulario, alfabetos, lambda: simple(4))
+GENERADORES |= {f"mutado{n}": lambda n=n: hostiles.mutado(BASES_MUTADAS[n % len(BASES_MUTADAS)](), n)
+                for n in range(1, MUTADOS + 1)}
 
 
 def comprobar(clave, ruta):

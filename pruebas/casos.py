@@ -42,6 +42,10 @@ CASOS = {
     "anidado": Caso("hostil_anidado.pdf", RESISTE, 1),
 }
 
+# PDF normales con bytes alterados, como los que explotan fallos de los lectores.
+MUTADOS = 8
+CASOS |= {f"mutado{n}": Caso(f"hostil_mutado_{n}.pdf", RESISTE, 6) for n in range(1, MUTADOS + 1)}
+
 # Franjas de enlaces.pdf, de arriba abajo. Solo las dos primeras pueden ofrecerse, y siempre con aviso.
 DESTINOS = ("https://example.com/seguro", "http://example.com/sin-cifrar", "intent://x#Intent;scheme=tel;end",
             "file:///sdcard/Download/", "content://settings/system", "javascript:alert(1)", "launch", "js")

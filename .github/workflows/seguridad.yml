@@ -1,0 +1,144 @@
+name: Seguridad
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Versión preliminar cuyo APK hay que revisar (X.Y.Z)
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seguridad-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
+
+# Las acciones se fijan por su contenido exacto y los programas por su suma SHA-256.
+jobs:
+  privacidad:
+    name: Claves y datos privados
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Reglas propias, en los archivos y en todo el historial
+        run: |
+          python3 -I herramientas/comprobar_privacidad.py --autoprueba
+          python3 -I herramientas/comprobar_privacidad.py --sin-equipo
+      - name: Gitleaks, en todo el historial
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSLo gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c
+          tar xzf gitleaks.tar.gz gitleaks
+          ./gitleaks git "$GITHUB_WORKSPACE" --redact --no-banner
+
+  componentes:
+    name: Componentes con vulnerabilidades conocidas
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Lo que va dentro de la app, incluido el visor de PDF
+        run: |
+          grep -q '^androidx.pdf:' app/gradle.lockfile
+          curl -fsSLo "$RUNNER_TEMP/osv-scanner" https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64
+          echo "57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f  $RUNNER_TEMP/osv-scanner" | sha256sum -c
+          chmod +x "$RUNNER_TEMP/osv-scanner"
+          "$RUNNER_TEMP/osv-scanner" scan source --lockfile app/gradle.lockfile
+
+  codigo:
+    name: Fallos de seguridad en el código
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Protecciones propias de un lector de PDF
+        run: python3 -I herramientas/comprobar_seguridad.py
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: 25 }
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          languages: java-kotlin
+          build-mode: manual
+          queries: security-extended
+      - run: ./gradlew :app:compileReleaseKotlin --no-daemon --no-build-cache --no-configuration-cache
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with: { output: codeql }
+      - name: Ningún hallazgo grave
+        run: |
+          # Gravedad de 7 o más sobre 10, y que de verdad se haya analizado el código.
+          jq -e '[.runs[].artifacts // [] | .[]] | length > 0' codeql/*.sarif
+          jq -r '.runs[] | ([.tool.driver, (.tool.extensions // [])[]] | [.[].rules // [] | .[]]
+            | map({(.id): (.properties["security-severity"] // "0" | tonumber)}) | add // {}) as $gravedad
+            | .results[] | select($gravedad[.ruleId] >= 7)
+            | "\(.ruleId): \(.locations[0].physicalLocation.artifactLocation.uri):\(.locations[0].physicalLocation.region.startLine)"' codeql/*.sarif | tee graves.txt
+          test ! -s graves.txt
+      - name: Lint de Android y pruebas unitarias
+        run: ./gradlew :app:lintRelease :app:testDebugUnitTest --no-daemon
+
+  pdf:
+    name: PDF maliciosos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: 25 }
+      - name: Compilar la versión optimizada y crear los PDF
+        run: |
+          ./gradlew :app:assembleEnsayo --no-daemon
+          pip install -r pruebas/requirements.txt
+          python3 pruebas/generar_pdfs.py una clave clave128 activo enlaces bomba bucle anidado mutado{1..8}
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Abrirlos en un teléfono simulado
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: python3 pruebas/probar.py --serie emulator-5554 --ensayo --grupo 10 --grupo 15
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: capturas, path: pruebas/salida, retention-days: 7 }
+
+  apk:
+    name: APK publicado
+    if: inputs.version != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Descargarlo como lo haría un teléfono y comprobar suma, firma, permisos y datos privados
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(git rev-parse "v$VERSION^{commit}")" = "$GITHUB_SHA"
+          gh release download "v$VERSION" --dir "$RUNNER_TEMP/apk"
+          cd "$RUNNER_TEMP/apk"
+          sha256sum -c "lector-$VERSION.apk.sha256"
+          cmp firma-publica.crt "$GITHUB_WORKSPACE/firma-publica.crt"
+          cd "$GITHUB_WORKSPACE"
+          python3 -I herramientas/comprobar_seguridad.py --apk "$RUNNER_TEMP/apk/lector-$VERSION.apk" --version "$VERSION"
+          python3 -I herramientas/comprobar_privacidad.py --sin-equipo --apk "$RUNNER_TEMP/apk/lector-$VERSION.apk"

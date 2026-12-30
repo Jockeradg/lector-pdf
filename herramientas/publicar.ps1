@@ -8,7 +8,8 @@ Deja en salida\ el APK firmado y su suma SHA-256. No sube nada.
 
 .EXAMPLE
 .\herramientas\publicar.ps1 -Version 1.1.0 -Notas "Búsqueda más rápida" -Publicar
-Además guarda el cambio de versión en git, lo sube y crea la publicación en GitHub.
+Además guarda el cambio de versión en git, lo sube y crea la publicación en GitHub como versión
+preliminar, que la app no ofrece. Solo pasa a definitiva si supera la revisión de seguridad de GitHub.
 Se puede ejecutar después del anterior con la misma versión.
 #>
 [CmdletBinding()]
@@ -50,6 +51,24 @@ function Invoke-Privacidad([string[]]$Opciones) {
     Assert-Exito 'La comprobación de privacidad no ha pasado. No se publica nada.'
 }
 
+function Wait-Revision([string]$Confirmacion) {
+    $desde = (Get-Date).ToUniversalTime().AddMinutes(-1).ToString('yyyy-MM-ddTHH:mm:ssZ')
+    & gh workflow run seguridad.yml --repo $repo --ref main -f version=$Version | Out-Host
+    Assert-Exito 'No se pudo iniciar la revisión de seguridad.'
+    $id = $null
+    for ($i = 0; $i -lt 20 -and -not $id; $i++) {
+        Start-Sleep -Seconds 5
+        $id = & gh run list --repo $repo --workflow seguridad.yml --event workflow_dispatch --commit $Confirmacion `
+            --created ">=$desde" --limit 1 --json databaseId --jq '.[].databaseId'
+    }
+    if (-not $id) { throw 'No encuentro la revisión de seguridad en GitHub.' }
+    Write-Host "Revisión de seguridad: https://github.com/$repo/actions/runs/$id"
+    & gh run watch $id --repo $repo --exit-status --interval 30 | Out-Null
+    # Se decide por el resultado final, no por si la espera se cortó.
+    $resultado = & gh run view $id --repo $repo --json conclusion --jq .conclusion
+    if ($resultado -ne 'success') { throw "La revisión de seguridad no se ha superado ($resultado). La versión $Version no se ofrece a los teléfonos." }
+}
+
 function Test-Publicable {
     if (-not $repo) { throw 'Para publicar, rellena REPO_GITHUB en app\build.gradle.kts.' }
     $nombre = & git -C $raiz config --local user.name
@@ -66,6 +85,10 @@ function Test-Publicable {
     if ($cambios) { throw 'Hay cambios sin guardar en git: el código publicado no sería el del APK.' }
     $visibilidad = & gh repo view $repo --json visibility --jq .visibility
     Assert-Exito 'No puedo consultar el repositorio con gh. Comprueba la sesión con: gh auth status'
+    $previa = & gh release list --repo $repo --json tagName,isPrerelease --jq ".[] | select(.tagName == \`"v$Version\`") | .isPrerelease"
+    Assert-Exito 'No puedo consultar las publicaciones.'
+    if ($previa -eq 'false') { throw "La versión $Version ya está publicada." }
+    $script:hayPrevia = $previa -eq 'true'
     if ($visibilidad -ne 'PUBLIC') { throw "$repo no es público y la app no podría descargar la actualización." }
 }
 
@@ -122,6 +145,8 @@ try {
     if (-not $titulares -or ($titulares | Where-Object { $_ -ne "CN=$nombreNeutro" })) {
         throw "El certificado de la firma debe tener como único dato CN=$nombreNeutro."
     }
+    & python -I (Join-Path $PSScriptRoot 'comprobar_seguridad.py') --apk $firmado --version $Version | Out-Host
+    Assert-Exito 'El APK no tiene las protecciones previstas.'
     $huella = $certificados | Where-Object { $_ -match 'certificate SHA-256 digest' } | Select-Object -First 1
 
     Invoke-Privacidad '--notas', $archivoNotas, '--apk', $firmado
@@ -152,8 +177,17 @@ try {
     & git -C $raiz push origin HEAD
     Assert-Exito 'git no pudo subir los cambios.'
     $confirmacion = & git -C $raiz rev-parse HEAD
-    & gh release create "v$Version" $apk "$apk.sha256" --repo $repo --target $confirmacion --title "v$Version" --notes-file $archivoNotas
+    if ($hayPrevia) {
+        # Un intento anterior que no superó la revisión.
+        & gh release delete "v$Version" --repo $repo --cleanup-tag --yes
+        Assert-Exito 'No se pudo retirar el intento anterior.'
+    }
+    & gh release create "v$Version" $apk "$apk.sha256" (Join-Path $raiz 'firma-publica.crt') --repo $repo --target $confirmacion --title "v$Version" --notes-file $archivoNotas --prerelease
     Assert-Exito 'gh no pudo crear la publicación. Los archivos siguen en salida\.'
+    Wait-Revision $confirmacion
+    & gh release edit "v$Version" --repo $repo --prerelease=false --latest
+    Assert-Exito 'La revisión se ha superado, pero gh no pudo hacer definitiva la publicación.'
+    Write-Host "Versión $Version publicada."
 } finally {
     if (-not $correcto) { [IO.File]::WriteAllText($gradle, $original, $utf8) }
     Remove-Item -LiteralPath $archivoNotas
