@@ -196,7 +196,10 @@ def alfabetos():
         y -= 113
         puestos += 1
     if not puestos:
-        raise RuntimeError("no hay fuentes para otros alfabetos")
+        # Fuera de Windows: la que trae reportlab. No tiene otros alfabetos, pero sí va incrustada.
+        pdfmetrics.registerFont(TTFont("Vera", "Vera.ttf"))
+        c.setFont("Vera", 22)
+        c.drawString(60, y, "Fuente incrustada: camión, ñandú, 1234")
     c.showPage()
     c.save()
     return memoria.getvalue()
