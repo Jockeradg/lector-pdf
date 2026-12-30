@@ -1,6 +1,6 @@
 # Lector de Documentos
 
-Lector de PDF para Android, sencillo y sin anuncios, optimizado para el Google Pixel 8.
+Lector de PDF para Android, sencillo y sin anuncios, diseñado para el Google Pixel 8.
 
 - Abre PDF desde Drive, Gmail, WhatsApp, Archivos o la propia app.
 - Antes de abrir un PDF lo copia entero y comprueba que está completo; el documento no se enseña hasta que su página está dibujada.
